@@ -1,27 +1,150 @@
-# gRPC Federated Learning (Group D)
+# Federated Learning with gRPC
 
-A small federated learning system built in two phases.
+A minimal federated learning platform, using Flower as a conceptual reference, built in two phases:
+a monolithic prototype (Phase 1), then a distributed version where independent
+processes communicate only through gRPC (Phase 2).
 
-- **Phase 1 – Monolith:** a single-process simulator. An admin console registers
-  nodes, creates experiments and starts training. The server sends a round
-  config to each node, collects their model updates and aggregates them with
-  FedAvg.
-- **Phase 2 – Distributed (gRPC):** the same logic split into a Coordinator and
-  independent Participant processes that talk over gRPC
-  (RegisterParticipant, StartTraining, GetTrainingTask,
-  SubmitTrainingResult, GetTrainingStatus).
+| Phase | Content | Status |
+|---|---|---|
+| Phase 1 | Monolithic design and implementation (Python, single process) | Done |
+| Phase 2 | Distributed version: Python Coordinator and CLI, Node.js Participants, gRPC and Protocol Buffers | In progress |
 
-Example: three nodes holding 10, 20 and 30 produce a global model of 20.
+## What it does
 
-## Branches
+Several participants each hold private local data. A coordinator sends them the
+current global model, each participant trains locally and returns only its updated
+parameters, and the coordinator averages them into a new global model. This repeats
+for a configurable number of rounds. The data never leaves the participant.
 
-`main` holds only project documentation. Code lives on feature branches and is
-merged once the team agrees on it.
+Example from the project statement: participants A, B and C produce local
+results 10, 20 and 30, so the global model is (10 + 20 + 30) / 3 = 20.
 
-| Branch | Contents |
+## Project structure
+
+    .
+    |-- README.md
+    |-- docs/
+    |   |-- phase1_architecture.png        Phase 1 architecture diagram
+    |   |-- phase1_class_diagram.png       Phase 1 class diagram
+    |   `-- prompts/                       AI prompt documentation, one file per member
+    |-- phase1_monolith/
+    |   `-- monolith.py                    the whole monolithic application
+    `-- tests/
+        |-- test_monolith.py               behavior, validation, failures, console
+        `-- test_requirements.py           one test per requirement of the statement
+
+# Phase 1: Monolithic implementation
+
+All components run in one Python process and communicate through method calls.
+
+## Requirements
+
+- Python 3.9 or newer, no external packages
+
+## Quick start
+
+Run every command from the folder that contains this README.
+
+Run the example scenario (A=10, B=20, C=30, result 20):
+
+    python3 phase1_monolith/monolith.py
+
+Run the tests (32 tests):
+
+    python3 -m unittest discover -s tests -v
+
+Start the interactive console:
+
+    python3 phase1_monolith/monolith.py --cli
+
+### Console commands
+
+| Command | Description |
 |---|---|
-| `umar-phase1-monolith` | Phase 1 monolith (Python) |
+| `register <node_id> <v1,v2,...> [address]` | Add a participant holding this local data |
+| `nodes` | List registered participants |
+| `create [rounds=N] [lr=X]` | Create an experiment (defaults: rounds=1, lr=1.0) |
+| `start <exp_id>` | Run the experiment |
+| `status <exp_id>` | Show status, global model, history and per-round updates |
+| `list` | List experiments |
+| `help`, `quit` | Help and exit |
 
-## Team
+Example session (the final global model is 24.375):
 
-Group D
+    fl> register A 10
+    fl> register B 40,40,40
+    fl> create rounds=2 lr=0.5
+    fl> start exp-1
+    fl> status exp-1
+
+## Architecture
+
+Diagrams: `docs/phase1_architecture.png` and `docs/phase1_class_diagram.png`.
+
+| Component | Responsibility |
+|---|---|
+| `AdminConsole` | User entry point: registers participants, creates and starts experiments, shows status |
+| `FLServer` | Coordinator facade; its methods become the Coordinator RPCs in Phase 2 |
+| `NodeRegistry` | Keeps track of registered participants |
+| `ExperimentManager` | Experiment lifecycle and the round loop: distribute, train, validate, aggregate |
+| `FedAvgStrategy` | Federated averaging, weighted by number of samples |
+| `WorkerNode` | Participant: private data and local training |
+
+Flow of one experiment:
+
+1. `register` adds participants to the registry.
+2. `create` and `start` create the experiment and begin the rounds.
+3. For each round, a `RoundConfig` with the current global model is sent to every participant.
+4. Each participant trains locally and returns a `ModelUpdate`.
+5. The manager validates each update, then FedAvg aggregates them into the new global model.
+6. After the last round the experiment is `COMPLETED`; `status` shows the result.
+
+## Data structures
+
+| Structure | Fields |
+|---|---|
+| `ExperimentStatus` | `CREATED`, `RUNNING`, `COMPLETED`, `FAILED` |
+| `RoundConfig` (immutable) | `exp_id`, `round_num`, `learning_rate`, `global_weights` |
+| `ModelUpdate` (immutable) | `exp_id`, `node_id`, `round_num`, `weights`, `num_samples` |
+| `Experiment` | `exp_id`, `total_rounds`, `learning_rate`, `status`, `current_round`, `global_weights`, `node_ids`, `history`, `updates`, `error` |
+| `WorkerNode` | `node_id`, `address`, private data |
+
+## Design decisions
+
+- **Simulated training.** `local = global + lr * (mean(data) - global)`. With `lr = 1` the result is
+  the mean of the local data; with `lr < 1` and several rounds the global model converges gradually.
+- **Weighted FedAvg.** Local models are averaged weighted by `num_samples`. With equal sample
+  counts this is the plain mean.
+- **Validation.** Experiment parameters (`rounds` >= 1, `lr` in (0, 1]), participant data (not empty,
+  finite) and every returned update (right node, experiment, round, number of weights, samples > 0,
+  finite values).
+- **Failure handling.** A failing participant or an invalid update marks the experiment `FAILED` and
+  stores the error. Earlier rounds are kept.
+- **Snapshots.** Status queries return copies, never live state, like an RPC response.
+- **Thread safety.** Training runs outside the lock, so `get_status` works while an experiment is
+  `RUNNING`, as needed later in the distributed version.
+
+## Testing
+
+`tests/test_requirements.py` maps each requirement of the statement to a test:
+
+| Requirement | Test |
+|---|---|
+| Register different participants | `test_R1_register_different_participants` |
+| Start a federated learning job | `test_R2_start_a_federated_learning_job` |
+| Distribute a training configuration | `test_R3_distribute_training_configuration_to_all_participants` |
+| Execute local training on each participant | `test_R4_local_training_runs_on_each_participant_with_its_own_data` |
+| Receive the local results | `test_R5_receive_local_training_results` |
+| Aggregate into a global model | `test_R6_aggregate_results_into_a_global_model` |
+| Query status and result | `test_R7_query_status_and_result` |
+| Example scenario 10, 20, 30 gives 20 | `test_example_scenario_through_the_console` |
+
+`tests/test_monolith.py` also covers weighted averaging, multi-round convergence,
+invalid input, crashing participants, tampered updates, snapshots, reading status while
+an experiment runs, and the console commands.
+
+## Limitations
+
+- Training is simulated and the model is a plain list of numbers, as allowed by the statement.
+- No persistence: everything lives in memory.
+- A failing participant fails the whole experiment (no dropout tolerance).
