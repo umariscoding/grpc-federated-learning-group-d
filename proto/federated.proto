@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package federated;
+
+// ===========================================================================
+// Data messages
+// ===========================================================================
+
+enum ExperimentStatus {
+  EXPERIMENT_STATUS_UNSPECIFIED = 0;   // proto3 convention: 0 means "not set"
+  CREATED = 1;
+  RUNNING = 2;
+  COMPLETED = 3;
+  FAILED = 4;
+}
+
+// A participant as known by the coordinator. The address is informational:
+// participants are gRPC clients, the coordinator never calls them.
+message NodeInfo {
+  string node_id = 1;
+  string address = 2;
+}
+
+// The model: a list of numbers. double = Python float = JavaScript number (64 bit).
+message ModelParameters {
+  repeated double values = 1;
+}
+
+// Training task: what a participant must train on this round.
+message RoundConfig {
+  string exp_id = 1;
+  int32 round_num = 2;
+  double learning_rate = 3;
+  ModelParameters global_weights = 4;
+}
+
+// Result of local training, submitted by a participant.
+message ModelUpdate {
+  string exp_id = 1;
+  string node_id = 2;
+  int32 round_num = 3;
+  ModelParameters weights = 4;
+  int32 num_samples = 5;
+}
+
+// What happened in one finished round.
+message RoundSummary {
+  int32 round_num = 1;
+  repeated ModelUpdate updates = 2;    // one per participant
+  ModelParameters global_weights = 3;  // result of the aggregation
+}
+
+message Experiment {
+  string exp_id = 1;
+  ExperimentStatus status = 2;
+  int32 current_round = 3;
+  int32 total_rounds = 4;
+  double learning_rate = 5;
+  ModelParameters global_weights = 6;
+  repeated string node_ids = 7;        // participants assigned to this experiment
+  repeated RoundSummary rounds = 8;    // history of finished rounds
+  string error = 9;
+  int32 updates_received = 10;         // results received for the current round
+}
+
+// ===========================================================================
+// Requests and responses
+// ===========================================================================
+
+message RegisterParticipantRequest { NodeInfo node = 1; }
+message RegisterParticipantResponse { string message = 1; }
+
+message ListParticipantsRequest {}
+message ListParticipantsResponse { repeated NodeInfo nodes = 1; }
+
+message CreateExperimentRequest {
+  int32 total_rounds = 1;
+  double learning_rate = 2;
+}
+message CreateExperimentResponse { string exp_id = 1; }
+
+message StartTrainingRequest { string exp_id = 1; }
+message StartTrainingResponse { ExperimentStatus status = 1; }   // returns at once (RUNNING)
+
+message GetTrainingTaskRequest { string node_id = 1; }
+message GetTrainingTaskResponse {
+  bool has_task = 1;                   // false: nothing to do yet, ask again later
+  RoundConfig task = 2;                // set only when has_task is true
+}
+
+message SubmitTrainingResultRequest { ModelUpdate update = 1; }
+message SubmitTrainingResultResponse { string message = 1; }
+
+message GetTrainingStatusRequest { string exp_id = 1; }
+
+// ===========================================================================
+// Coordinator service: the only gRPC server.
+// The Management Client and the Participants are its clients.
+// Errors use gRPC status codes: INVALID_ARGUMENT, NOT_FOUND, ALREADY_EXISTS,
+// FAILED_PRECONDITION, PERMISSION_DENIED.
+// ===========================================================================
+
+service Coordinator {
+  // Called by the Management Client
+  rpc RegisterParticipant(RegisterParticipantRequest) returns (RegisterParticipantResponse);
+  rpc ListParticipants(ListParticipantsRequest) returns (ListParticipantsResponse);
+  rpc CreateExperiment(CreateExperimentRequest) returns (CreateExperimentResponse);
+  rpc StartTraining(StartTrainingRequest) returns (StartTrainingResponse);
+  rpc GetTrainingStatus(GetTrainingStatusRequest) returns (Experiment);
+
+  // Called by the Participants
+  rpc GetTrainingTask(GetTrainingTaskRequest) returns (GetTrainingTaskResponse);
+  rpc SubmitTrainingResult(SubmitTrainingResultRequest) returns (SubmitTrainingResultResponse);
+}

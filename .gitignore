@@ -3,3 +3,4 @@ node_modules/
 __pycache__/
 *.pyc
 demo_logs/
+phase2_distributed/python/federated_pb2*
