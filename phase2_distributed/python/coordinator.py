@@ -13,7 +13,9 @@ into gRPC status codes here.
 
 Usage:  python coordinator.py [--port 50050] [--round-timeout 30]
 """
+import argparse
 import threading
+from concurrent import futures
 from typing import Dict
 
 import grpc
@@ -77,3 +79,43 @@ class CoordinatorServicer(rpc.CoordinatorServicer):
 
     def GetTrainingStatus(self, request, context):
         return self._call(context, self._manager.status, request.exp_id)
+
+    # ------------------------------------------------------------ training (Participants)
+    def GetTrainingTask(self, request, context):
+        with self._lock:
+            registered = request.node_id in self._nodes
+        if not registered:
+            context.abort(grpc.StatusCode.NOT_FOUND,
+                          f"Participant '{request.node_id}' is not registered.")
+        task = self._manager.next_task(request.node_id)
+        if task is None:
+            return pb.GetTrainingTaskResponse(has_task=False)
+        return pb.GetTrainingTaskResponse(has_task=True, task=task)
+
+    def SubmitTrainingResult(self, request, context):
+        self._call(context, self._manager.submit, request.update)
+        return pb.SubmitTrainingResultResponse(message="Result accepted.")
+
+
+def serve(port: int = 50050, round_timeout: float = 30.0) -> None:
+    servicer = CoordinatorServicer(round_timeout=round_timeout)
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
+    rpc.add_CoordinatorServicer_to_server(servicer, server)
+    server.add_insecure_port(f"0.0.0.0:{port}")
+    server.start()
+    print(f"[Coordinator] gRPC server listening on localhost:{port} "
+          f"(round timeout {round_timeout:g}s)...")
+    try:
+        server.wait_for_termination()
+    except KeyboardInterrupt:
+        servicer.stop()
+        server.stop(0)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Federated learning coordinator (gRPC server)")
+    parser.add_argument("--port", type=int, default=50050)
+    parser.add_argument("--round-timeout", type=float, default=30.0,
+                        help="seconds to wait for all results of a round before failing")
+    args = parser.parse_args()
+    serve(args.port, args.round_timeout)
