@@ -2,10 +2,13 @@
 
 Usage: python cli.py [coordinator_address]     (default localhost:50050)
 """
+import os
 import sys
 import time
 
 import grpc
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "generated"))
 import federated_pb2 as pb
 import federated_pb2_grpc as rpc
 

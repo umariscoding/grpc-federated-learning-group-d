@@ -9,14 +9,14 @@ PY="${PYTHON:-python}"
 PIDS=(); cleanup() { kill "${PIDS[@]}" 2>/dev/null || true; }; trap cleanup EXIT
 
 echo "== 1. Start the coordinator (gRPC server on :50050)"
-(cd "$ROOT/phase2_distributed/python" && exec "$PY" -u coordinator.py) > "$LOGS/coordinator.log" 2>&1 & PIDS+=($!)
+(cd "$ROOT/phase2_distributed/python/coordinator" && exec "$PY" -u coordinator.py) > "$LOGS/coordinator.log" 2>&1 & PIDS+=($!)
 sleep 1.5
 echo "== 2. Start two independent participants (gRPC clients of the coordinator)"
 node "$ROOT/phase2_distributed/node/participant.js" --id A --data 10,10,10 --interval 500 > "$LOGS/participant_A.log" 2>&1 & PIDS+=($!)
 node "$ROOT/phase2_distributed/node/participant.js" --id B --data 30,30,30 --interval 500 > "$LOGS/participant_B.log" 2>&1 & PIDS+=($!)
 sleep 1
 
-cli() { (cd "$ROOT/phase2_distributed/python" && printf "%b" "$1" | "$PY" cli.py) | grep -E "OK|Error|Experiment|Round|^  - " || true; }
+cli() { (cd "$ROOT/phase2_distributed/python/cli" && printf "%b" "$1" | "$PY" cli.py) | grep -E "OK|Error|Experiment|Round|^  - " || true; }
 
 echo "== 3. Register both participants using the CLI"
 cli "register A\nregister B\nlist\n"

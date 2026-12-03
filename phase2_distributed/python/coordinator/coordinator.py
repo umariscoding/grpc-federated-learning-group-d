@@ -14,11 +14,15 @@ into gRPC status codes here.
 Usage:  python coordinator.py [--port 50050] [--round-timeout 30]
 """
 import argparse
+import os
+import sys
 import threading
 from concurrent import futures
 from typing import Dict
 
 import grpc
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "generated"))
 import federated_pb2 as pb
 import federated_pb2_grpc as rpc
 from experiment_manager import ExperimentError, ExperimentManager

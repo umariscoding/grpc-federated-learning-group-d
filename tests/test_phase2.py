@@ -19,7 +19,8 @@ from concurrent import futures
 import grpc
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-sys.path.insert(0, os.path.join(ROOT, "phase2_distributed", "python"))
+sys.path.insert(0, os.path.join(ROOT, "phase2_distributed", "python", "generated"))
+sys.path.insert(0, os.path.join(ROOT, "phase2_distributed", "python", "coordinator"))
 import federated_pb2 as pb  # noqa: E402
 import federated_pb2_grpc as rpc  # noqa: E402
 from coordinator import CoordinatorServicer  # noqa: E402
