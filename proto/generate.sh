@@ -9,6 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DEST="phase2_distributed/python/generated"
+mkdir -p "$DEST"
 python3 -m grpc_tools.protoc -I proto \
   --python_out="$DEST" \
   --pyi_out="$DEST" \
