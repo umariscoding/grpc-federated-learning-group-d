@@ -15,17 +15,14 @@ Only the prompts that influenced the design or the implementation are listed.
 | 5 | 3. Monolithic implementation | Check and test the monolith Implementation | "Check if the Implementation is consistent with my diagram, add tests" | Claude | `monolith.py` and its tests, then reviewed and simplified |
 | 6 | 3. Monolithic implementation | Fix technical issues | "Why does this command fail?", "How do I fix this git error?" | Claude | Fixed path, virtual environment and git problems |
 | 7 | 4. Distributed architecture | Understand gRPC | "What is gRPC, what are stubs, channels and status codes?" | ChatGPT | Understood the client/server roles and call types |
-| 8 | 4. Distributed architecture | Apply gRPC to our project | "Explain how gRPC will be used in this project and which process is client or server" | Claude | Chose the push model, asynchronous StartTraining and the sequence of calls |
-| 9 | 5. Protocol design | Define the contract | "Help me write the .proto with our monolith's data structures" | Claude | `federated.proto`, with CreateExperiment and ListParticipants added |
-| 10 | 6. Distributed implementation | Review the distributed code | "Is my Phase 2 correct and ready to push?" | Claude | Fixed a CLI infinite loop, added registration and update validation |
-| 11 | 7. Integration and testing | Test and document | "Help me finish what is missing in the project" | Claude | Demo script, integration tests, Phase 2 diagrams and README instructions |
+| 8 | 4. Distributed architecture | Apply gRPC to our project | "Explain how gRPC will be used in this project and which process is client or server" | Claude | Explanation of client and server roles; we first chose a push model, then switched to pull (row 12) |
+| 9 | 5. Protocol design | Define the contract | "Help me write the .proto with our monolith's data structures" | Claude | Claude drafted the .proto from our data structures; we checked it against the statement, kept CreateExperiment and ListParticipants, and compiled it in Python and Node.js |
+| 10 | 6. Distributed implementation | Review the distributed code | "Is my Phase 2 correct and ready to push?" | Claude | Review found a CLI infinite loop and missing validation; we applied the proposed fixes and re-ran the demo (result 20.0) |
+| 11 | 7. Integration and testing | Test and document | "Help me finish what is missing in the project" | Claude | Claude generated the integration tests, demo script and documentation drafts; we ran and checked them (51 tests, demo 20.0) and adapted them to the final folder layout |
+| 12 | 5. Protocol design | Follow the statement's operations | "Switch to GetTrainingTask and SubmitTrainingResult, as asked in the project" | Claude | Team decision to follow the statement; Claude rewrote the participant and coordinator for the pull model and split the coordinator into server and experiment manager; we tested each part before pushing |
 
 ## Other tools (not AI)
 
 | Tool | Use |
 |---|---|
 | Mermaid (mermaid.live) | Drawing and exporting all diagrams (architecture, class, sequence, workflow) |
-
-| 12 | 5. Protocol design | Follow the statement's operations | "Switch to GetTrainingTask and SubmitTrainingResult, as asked in the project" | Claude | Pull model with polling: participants become gRPC clients that ask for tasks; added result checks (duplicate, wrong round, not assigned) and a round timeout |
-
-| 12 | 5. Protocol design | Follow the statement's operations | "Switch to GetTrainingTask and SubmitTrainingResult, as asked in the project" | Claude | Pull model with polling: participants become gRPC clients that ask for tasks; added result checks (duplicate, wrong round, not assigned) and a round timeout |

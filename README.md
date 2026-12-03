@@ -29,7 +29,7 @@ results 10, 20 and 30, so the global model is (10 + 20 + 30) / 3 = 20.
     |   |-- phase2_architecture.png        Phase 2 architecture diagram
     |   |-- phase2_sequence.png            Phase 2 sequence diagram (one training round)
     |   |-- class_protobuf_mapping.md      Phase 1 classes -> .proto messages
-    |   `-- prompts/                       AI prompt documentation, one file per member
+    |   `-- prompts/prompts.md             AI prompt documentation
     |-- phase1_monolith/
     |   `-- monolith.py                    the whole monolithic application
     |-- proto/
@@ -177,6 +177,8 @@ its clients — nothing is ever pushed to a participant, they pull their own wor
 
 Diagrams: `docs/phase2_architecture.png` (who talks to whom) and
 `docs/phase2_sequence.png` (one full training round, message by message).
+Development workflow (7 stages, AI-assisted steps): `docs/workflow.md`.
+AI prompt log: `docs/prompts/prompts.md`.
 
 ## Requirements
 
@@ -267,7 +269,7 @@ How a round works:
 
 `tests/test_phase2.py` starts a real Coordinator and real Node.js participant processes and
 drives them exactly like the CLI would, covering registration, the full round loop, validation
-errors, timeouts, and the spec example (A=10, B=10, C=10 and A/B/C=30 each → global model 20.0).
+errors, timeouts, and the spec example (A=10, B=20, C=30 → global model 20.0).
 
 ```bash
 python3 -m unittest tests.test_phase2 -v
