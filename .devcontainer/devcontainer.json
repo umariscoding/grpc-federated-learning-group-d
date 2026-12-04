@@ -2,7 +2,8 @@
   "name": "FL gRPC coordinator",
   "image": "mcr.microsoft.com/devcontainers/python:3.11",
   "features": {
-    "ghcr.io/devcontainers/features/node:1": { "version": "20" }
+    "ghcr.io/devcontainers/features/node:1": { "version": "20" },
+    "ghcr.io/devcontainers/features/sshd:1": { "version": "latest" }
   },
   "postCreateCommand": "pip install grpcio grpcio-tools && bash proto/generate.sh && (cd phase2_distributed/node && npm install)",
   "forwardPorts": [50050],
