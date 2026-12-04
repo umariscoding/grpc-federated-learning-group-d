@@ -7,7 +7,8 @@
 // It keeps running between experiments, so several experiments can run
 // without restarting it.
 //
-// Usage: node participant.js --id A --data 10,10,10 [--coordinator localhost:50050] [--interval 1000]
+// Usage: node participant.js --id A --data 10,10,10 [--coordinator localhost:50050] [--interval 1000] [--tls]
+// Use --tls when the coordinator is behind a TLS proxy (e.g. a GitHub Codespaces forwarded port, port 443).
 
 const path = require("path");
 const grpc = require("@grpc/grpc-js");
@@ -15,29 +16,34 @@ const protoLoader = require("@grpc/proto-loader");
 
 function parseArgs(argv) {
   const args = { id: "", data: "", coordinator: "localhost:50050", interval: "1000" };
+  let tls = false;
   for (let i = 2; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, "");
+    if (key === "tls") { tls = true; continue; }
     if (key in args && argv[i + 1] !== undefined) args[key] = argv[++i];
   }
   const data = args.data.split(",").map((v) => Number(v.trim()));
   if (!args.id || !args.data || data.some((v) => !Number.isFinite(v))) {
     console.error(
       `Invalid arguments. Usage: node participant.js --id A --data 10,10,10 ` +
-        `[--coordinator localhost:50050] [--interval 1000]`
+        `[--coordinator localhost:50050] [--interval 1000] [--tls]`
     );
     process.exit(1);
   }
-  return { nodeId: args.id, data, coordinator: args.coordinator, interval: Number(args.interval) || 1000 };
+  return { nodeId: args.id, data, coordinator: args.coordinator, tls, interval: Number(args.interval) || 1000 };
 }
 
-const { nodeId, data, coordinator, interval } = parseArgs(process.argv);
+const { nodeId, data, coordinator, tls, interval } = parseArgs(process.argv);
 
 const PROTO_PATH = path.resolve(__dirname, "../../proto/federated.proto");
 const packageDef = protoLoader.loadSync(PROTO_PATH, {
   keepCase: true, longs: String, enums: String, defaults: true, oneofs: true,
 });
 const federated = grpc.loadPackageDefinition(packageDef).federated;
-const client = new federated.Coordinator(coordinator, grpc.credentials.createInsecure());
+const client = new federated.Coordinator(
+  coordinator,
+  tls ? grpc.credentials.createSsl() : grpc.credentials.createInsecure()
+);
 
 const fmt = (values) => values.map((v) => Number(v.toFixed(4)));
 
