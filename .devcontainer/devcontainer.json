@@ -8,6 +8,6 @@
   "postCreateCommand": "pip install grpcio grpcio-tools && bash proto/generate.sh && (cd phase2_distributed/node && npm install)",
   "forwardPorts": [50050],
   "portsAttributes": {
-    "50050": { "label": "FL gRPC coordinator", "protocol": "http" }
+    "50050": { "label": "FL gRPC coordinator", "protocol": "https" }
   }
 }

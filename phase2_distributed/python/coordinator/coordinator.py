@@ -101,14 +101,20 @@ class CoordinatorServicer(rpc.CoordinatorServicer):
         return pb.SubmitTrainingResultResponse(message="Result accepted.")
 
 
-def serve(port: int = 50050, round_timeout: float = 30.0) -> None:
+def serve(port: int = 50050, round_timeout: float = 30.0, tls_cert: str = "", tls_key: str = "") -> None:
     servicer = CoordinatorServicer(round_timeout=round_timeout)
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=10))
     rpc.add_CoordinatorServicer_to_server(servicer, server)
-    server.add_insecure_port(f"0.0.0.0:{port}")
+    if tls_cert and tls_key:
+        # TLS mode: needed behind proxies that speak HTTPS/HTTP2 to the backend (e.g. Codespaces).
+        with open(tls_key, "rb") as k, open(tls_cert, "rb") as c:
+            creds = grpc.ssl_server_credentials([(k.read(), c.read())])
+        server.add_secure_port(f"0.0.0.0:{port}", creds)
+    else:
+        server.add_insecure_port(f"0.0.0.0:{port}")
     server.start()
     print(f"[Coordinator] gRPC server listening on localhost:{port} "
-          f"(round timeout {round_timeout:g}s)...")
+          f"({'TLS' if tls_cert else 'plaintext'}, round timeout {round_timeout:g}s)...")
     try:
         server.wait_for_termination()
     except KeyboardInterrupt:
@@ -121,5 +127,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=50050)
     parser.add_argument("--round-timeout", type=float, default=30.0,
                         help="seconds to wait for all results of a round before failing")
+    parser.add_argument("--tls-cert", default="", help="PEM certificate; enables TLS with --tls-key")
+    parser.add_argument("--tls-key", default="", help="PEM private key")
     args = parser.parse_args()
-    serve(args.port, args.round_timeout)
+    serve(args.port, args.round_timeout, args.tls_cert, args.tls_key)
